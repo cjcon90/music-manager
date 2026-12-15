@@ -219,3 +219,31 @@ def test_run_beet_command_releases_the_lock_when_the_subprocess_raises():
 
     assert importer._beet_lock.acquire(timeout=0.05), "lock was not released"
     importer._beet_lock.release()
+
+
+def test_run_beet_command_waits_for_another_process_holding_the_lock_file(beet_lock_file):
+    """The agents genre job writes beets from another process and takes the same file lock."""
+    import fcntl
+
+    from app.pipeline import importer
+
+    with open(beet_lock_file, "w") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)
+        with pytest.raises(importer.BeetBusy):
+            importer.run_beet_command(["beet", "version"], lock_timeout=0.3)
+
+    assert importer._beet_lock.acquire(timeout=0.05), "lock was not released"
+    importer._beet_lock.release()
+
+
+def test_run_beet_command_frees_the_lock_file_afterwards(beet_lock_file):
+    import fcntl
+    from unittest.mock import patch
+
+    from app.pipeline import importer
+
+    with patch("subprocess.run"):
+        importer.run_beet_command(["beet", "version"])
+
+    with open(beet_lock_file, "w") as other:
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)

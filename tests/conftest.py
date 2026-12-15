@@ -86,3 +86,11 @@ def windows1251_cue(tmp_path_factory):
     path = tmp_path_factory.mktemp("cue") / "windows1251.cue"
     path.write_bytes(content.encode("windows-1251"))
     return path
+
+
+@pytest.fixture(autouse=True)
+def beet_lock_file(tmp_path):
+    import app.config as cfg
+
+    cfg.BEET_LOCK_FILE = str(tmp_path / "beets.lock")
+    return cfg.BEET_LOCK_FILE

@@ -1,16 +1,56 @@
+import fcntl
 import logging
 import os
 import subprocess
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime
 
+from app import config
 from app.config import BEETSDIR
 
 log = logging.getLogger(__name__)
 
+class BeetLock:
+    """A thread lock plus an flock on BEET_LOCK_FILE, so other processes writing beets wait too."""
+
+    def __init__(self):
+        self._thread = threading.Lock()
+        self._fd = None
+
+    def acquire(self, timeout: float = -1) -> bool:
+        deadline = None if timeout < 0 else time.monotonic() + timeout
+        if not self._thread.acquire(timeout=timeout):
+            return False
+        fd = os.open(config.BEET_LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o644)
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self._fd = fd
+                return True
+            except BlockingIOError:
+                if deadline is not None and time.monotonic() >= deadline:
+                    os.close(fd)
+                    self._thread.release()
+                    return False
+                time.sleep(0.2)
+
+    def release(self) -> None:
+        fd, self._fd = self._fd, None
+        os.close(fd)
+        self._thread.release()
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *exc):
+        self.release()
+
+
 # Serialise all beet invocations — beet's SQLite DB does not tolerate concurrent writers
-_beet_lock = threading.Lock()
+_beet_lock = BeetLock()
 
 # How long a web request will wait for the lock before giving up. An import can
 # hold it for hours, and a request that blocks that long occupies a worker until

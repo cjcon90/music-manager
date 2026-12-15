@@ -2,6 +2,7 @@ import os
 
 BEETSDIR = os.environ.get("BEETSDIR", "/config")
 BEETS_DB_PATH = os.path.join(BEETSDIR, "musiclibrary.db")
+BEET_LOCK_FILE = os.path.join(BEETSDIR, "beets.lock")
 
 SCRIPTS_DIR = os.environ.get("SCRIPTS_DIR", "/scripts")
 IMPORT_QUEUE_DIR = os.path.join(SCRIPTS_DIR, "import-queue")
