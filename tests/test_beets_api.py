@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 
@@ -36,7 +37,7 @@ def _make_album(
 def _wire(lib, albums):
     """Point lib.albums at *albums* and stub the one item-aggregate query."""
     lib.albums.return_value = albums
-    lib.directory = b"/media/music"
+    lib.directory = Path("/media/music")
     rows = [a.agg_row for a in albums if a.agg_row is not None]
     lib.transaction.return_value.__enter__.return_value.query.return_value = rows
     return lib

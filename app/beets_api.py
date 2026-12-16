@@ -56,7 +56,9 @@ def _item_aggregates(lib: Any, album_id: int | None = None) -> dict[int, tuple[i
     with lib.transaction() as tx:
         rows = tx.query(sql, args)
     # Raw SQL skips beets' path expansion; beets 2.x stores paths relative to the library.
-    return {row[0]: (row[1], os.path.join(lib.directory, row[3]), row[4]) for row in rows}
+    # beets 2.15 made lib.directory a Path; the stored paths are still bytes.
+    directory = os.fsencode(lib.directory)
+    return {row[0]: (row[1], os.path.join(directory, row[3]), row[4]) for row in rows}
 
 
 def _decode(value: Any) -> str | None:
