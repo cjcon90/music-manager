@@ -15,8 +15,9 @@ _last_request_ts: float = 0.0
 _rate_lock = threading.Lock()
 
 _TRANSIENT_STATUS = {429, 500, 502, 503, 504}
-_MAX_RETRIES = 3
-_RETRY_BACKOFF = [5, 15, 30]  # seconds between attempts
+_MAX_RETRIES = 6
+# Seconds between attempts. MB's global limiter can 503 for minutes.
+_RETRY_BACKOFF = [5, 15, 30, 60, 120]
 
 
 def _get(url: str, params: dict[str, Any] | None = None) -> requests.Response:
@@ -41,7 +42,7 @@ def _get(url: str, params: dict[str, Any] | None = None) -> requests.Response:
                 timeout=30,  # raised from 15s to handle slow MB responses
             )
             if resp.status_code in _TRANSIENT_STATUS:
-                last_exc = requests.HTTPError(response=resp)
+                last_exc = requests.HTTPError(f"HTTP {resp.status_code}", response=resp)
                 continue
             resp.raise_for_status()
             return resp

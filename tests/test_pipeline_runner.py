@@ -2,6 +2,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
 import pytest
+import requests
 
 import app.config as config
 from app.pipeline.importer import ImportResult
@@ -132,6 +133,26 @@ def test_run_discography_processes_all_albums(mock_probe, mock_import, mock_mb, 
             (root / name / f"{i+1:02d}.flac").touch()
     run(str(root))
     assert mock_import.call_count == 3
+
+
+@patch("app.pipeline.runner.find_best_release")
+@patch("app.pipeline.runner.run_beet_import", return_value=ImportResult("imported", "Match\n"))
+@patch("app.pipeline.runner.probe_flac")
+def test_run_discography_mb_error_does_not_skip_siblings(
+    mock_probe, mock_import, mock_mb, tmp_path
+):
+    mock_probe.return_value = MagicMock(
+        artist="Lamb of God", album="Wrath", track_count=3, track_titles=[]
+    )
+    mock_mb.side_effect = [requests.HTTPError("HTTP 503"), "mb-2", "mb-3"]
+    root = tmp_path / "Lamb of God"
+    for name in ["2004 - Ashes Of The Wake", "2006 - Sacrament", "2009 - Wrath"]:
+        _make_regular(root, name)
+    run(str(root))
+    assert mock_import.call_count == 2
+    log = (tmp_path / "import-failed.log").read_text()
+    assert log.count("| error |") == 1
+    assert f"| error | {root}/" in log
 
 
 def test_run_empty_dir_logs_skipped(tmp_path):

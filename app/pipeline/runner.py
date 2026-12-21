@@ -137,18 +137,23 @@ def run(
             return
 
         for job in jobs:
-            if isinstance(job, CueRipJob):
-                statuses.append(_process_cue_rip(job, ctx))
-            elif isinstance(job, AmbiguousCueJob):
-                statuses.append(_process_ambiguous_cue(job))
-            elif isinstance(job, MultiCueRipJob):
-                statuses.append(_process_multi_cue_rip(job, ctx))
-            elif isinstance(job, MultiFileCueJob):
-                statuses.append(_process_multi_file_cue(job, ctx))
-            elif isinstance(job, RegularJob):
-                statuses.append(_process_regular(job, ctx))
-            elif isinstance(job, MultiDiscJob):
-                statuses.append(_process_multi_disc(job, ctx))
+            # One album's MB error must not skip its siblings in a discography.
+            try:
+                if isinstance(job, CueRipJob):
+                    statuses.append(_process_cue_rip(job, ctx))
+                elif isinstance(job, AmbiguousCueJob):
+                    statuses.append(_process_ambiguous_cue(job))
+                elif isinstance(job, MultiCueRipJob):
+                    statuses.append(_process_multi_cue_rip(job, ctx))
+                elif isinstance(job, MultiFileCueJob):
+                    statuses.append(_process_multi_file_cue(job, ctx))
+                elif isinstance(job, RegularJob):
+                    statuses.append(_process_regular(job, ctx))
+                elif isinstance(job, MultiDiscJob):
+                    statuses.append(_process_multi_disc(job, ctx))
+            except Exception as e:
+                log.error("Import failed for %s: %s", job.path, e)
+                log_failed(str(job.path), "error")
 
     # Rematch safety net: the DB entries were removed up front. If nothing was
     # imported (a duplicate skip imports nothing either), restore the original
