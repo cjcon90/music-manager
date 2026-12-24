@@ -264,12 +264,10 @@ async function startSplit(stagePath, mbUuid) {
   status.textContent = 'Splitting FLAC by MusicBrainz track timings…';
   status.style.color = 'var(--amber)';
 
-  const url = new URL('/manual-match/split-by-mb', window.location.origin);
-  url.searchParams.set('stage_path', stagePath);
-  url.searchParams.set('mb_uuid', mbUuid);
+  const body = new URLSearchParams({stage_path: stagePath, mb_uuid: mbUuid});
 
   let resp;
-  try { resp = await fetch(url.toString()); }
+  try { resp = await fetch('/manual-match/split-by-mb', {method: 'POST', body}); }
   catch (e) { status.textContent = 'Connection failed.'; status.style.color = 'var(--red)'; return; }
 
   if (resp.status === 409) { status.textContent = 'Another operation is running — try again.'; return; }

@@ -641,3 +641,18 @@ def test_matched_import_is_not_flagged(
     run(str(_make_regular(tmp_path)))
     assert not (tmp_path / "import-failed.log").exists()
     mock_run.assert_not_called()
+
+
+@patch("app.pipeline.runner.find_best_release", return_value=None)
+@patch("app.pipeline.runner.run_beet_import", return_value=ImportResult("imported", ""))
+@patch("app.pipeline.runner.probe_flac")
+def test_multi_disc_blank_metadata_goes_to_failed_tab(mock_flac, mock_import, mock_mb, tmp_path):
+    mock_flac.return_value = MagicMock(artist="", album="", year="", track_titles=[])
+    d = tmp_path / "Untagged Box"
+    _make_regular(d, name="CD1")
+    _make_regular(d, name="CD2")
+
+    run(str(d))
+
+    mock_import.assert_not_called()
+    assert f"blank-metadata | {d}\n" in (tmp_path / "import-failed.log").read_text()

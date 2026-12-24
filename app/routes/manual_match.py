@@ -236,7 +236,7 @@ def queue_apply():
     return jsonify({"ok": True})
 
 
-@bp.route("/manual-match/split-by-mb")
+@bp.route("/manual-match/split-by-mb", methods=["POST"])
 def split_by_mb():
     """Split a CUE rip (single FLAC + .cue) into individual tracks using the CUE timings.
 
@@ -244,8 +244,8 @@ def split_by_mb():
     mb_uuid is required (ensures the button is only invoked alongside a known MB candidate)
     but is not used for splitting — CUE timings are used directly.
     """
-    stage_path = request.args.get("stage_path", "")
-    mb_uuid = request.args.get("mb_uuid", "").strip()
+    stage_path = request.form.get("stage_path", "")
+    mb_uuid = request.form.get("mb_uuid", "").strip()
 
     if not mb_uuid:
         abort(400)

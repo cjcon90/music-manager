@@ -262,6 +262,8 @@ def test_blank_metadata_entry_says_the_files_have_no_tags(client, tmp_path):
     ("ambiguous-cue", b"several CUE sheets"),
     ("cue-mismatch", b"CUE doesn"),
     ("imported-unmatched", b"imported without a match"),
+    ("nomatch", b"beets rejected the import"),
+    ("rematch-orphaned", b"files not in the library"),
 ])
 def test_failure_kinds_say_why(client, tmp_path, kind, label):
     import app.config as cfg

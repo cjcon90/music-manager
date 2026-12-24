@@ -187,7 +187,7 @@ def _process_cue_rip(job: CueRipJob, ctx: ImportContext) -> str:
             return kind
 
     mb_id = _resolve_mb_id(ctx, probe)
-    return _import(str(stage_dir), mb_id, ctx, str(job.path))
+    return _import(str(stage_dir), mb_id, probe, ctx, str(job.path))
 
 
 def _process_ambiguous_cue(job: AmbiguousCueJob) -> str:
@@ -226,7 +226,7 @@ def _process_multi_cue_rip(job: MultiCueRipJob, ctx: ImportContext) -> str:
 
     combined = _merge_probes(first_probe, all_titles)
     mb_id = _resolve_mb_id(ctx, combined)
-    return _import(str(stage_root), mb_id, ctx, str(job.path))
+    return _import(str(stage_root), mb_id, combined, ctx, str(job.path))
 
 
 def _process_multi_file_cue(job: MultiFileCueJob, ctx: ImportContext) -> str:
@@ -254,7 +254,7 @@ def _process_multi_file_cue(job: MultiFileCueJob, ctx: ImportContext) -> str:
 
     combined = _merge_probes(first, all_titles)
     mb_id = _resolve_mb_id(ctx, combined)
-    return _import(str(stage_dir), mb_id, ctx, str(job.path))
+    return _import(str(stage_dir), mb_id, combined, ctx, str(job.path))
 
 
 def _process_regular(job: RegularJob, ctx: ImportContext) -> str:
@@ -278,18 +278,7 @@ def _process_regular(job: RegularJob, ctx: ImportContext) -> str:
             )
 
     mb_id = _resolve_mb_id(ctx, probe)
-
-    # Nothing identifies this album: no tags, no usable CUE, and no MB match to
-    # fall back on. Importing anyway means --noautotag over untagged files, which
-    # files a blank album and exits 0 — so it never surfaces for review. Send it
-    # to the Failed Imports tab instead and let the user pick a release.
-    if mb_id is None and not probe.artist and not probe.album:
-        log.warning("No usable metadata for %s — routing to failed imports", job.path)
-        _log_beet_output("Skipped (no tags, no CUE metadata, no MusicBrainz match)\n")
-        log_failed(str(job.path), "blank-metadata")
-        return "blank-metadata"
-
-    return _import(str(job.path), mb_id, ctx, str(job.path))
+    return _import(str(job.path), mb_id, probe, ctx, str(job.path))
 
 
 def _process_multi_disc(job: MultiDiscJob, ctx: ImportContext) -> str:
@@ -309,7 +298,7 @@ def _process_multi_disc(job: MultiDiscJob, ctx: ImportContext) -> str:
             all_titles.extend(p.track_titles)
         combined = _merge_probes(first_probe, all_titles)
         mb_id = _resolve_mb_id(ctx, combined)
-        return _import(str(job.path), mb_id, ctx, str(job.path))
+        return _import(str(job.path), mb_id, combined, ctx, str(job.path))
 
     stage_root = staging.create_stage(str(job.path))
     all_titles = []
@@ -330,7 +319,7 @@ def _process_multi_disc(job: MultiDiscJob, ctx: ImportContext) -> str:
 
     combined = _merge_probes(first_probe, all_titles)
     mb_id = _resolve_mb_id(ctx, combined)
-    return _import(str(stage_root), mb_id, ctx, str(job.path))
+    return _import(str(stage_root), mb_id, combined, ctx, str(job.path))
 
 
 def _handle_result(result: ImportResult, source_path: str, album_path: str) -> str:
@@ -354,8 +343,21 @@ def _split(source_dir: Path, stage_dir: Path, probe: ProbeResult) -> str | None:
     return None
 
 
-def _import(path: str, mb_id: str | None, ctx: ImportContext, album_path: str) -> str:
+def _import(
+    path: str, mb_id: str | None, probe: ProbeResult, ctx: ImportContext, album_path: str
+) -> str:
     """Import *path*; flag the result for review when no release was matched."""
+    # Nothing identifies this album: no tags, no usable CUE, and no MB match to
+    # fall back on. Importing anyway means --noautotag over untagged files, which
+    # files a blank album and exits 0 — so it never surfaces for review. Send it
+    # to the Failed Imports tab instead and let the user pick a release.
+    if mb_id is None and not probe.artist and not probe.album:
+        log.warning("No usable metadata for %s — routing to failed imports", album_path)
+        _log_beet_output("Skipped (no tags, no CUE metadata, no MusicBrainz match)\n")
+        log_failed(album_path, "blank-metadata")
+        staging.delete_stage(album_path)
+        return "blank-metadata"
+
     started = datetime.now()
     result = run_beet_import(path, mb_id=mb_id, noincremental=ctx.noincremental, move=ctx.move)
     status = _handle_result(result, ctx.source_path, album_path)

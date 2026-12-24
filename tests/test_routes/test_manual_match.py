@@ -56,12 +56,12 @@ MOCK_RELEASE_DETAIL = {
 
 @patch('app.routes.manual_match.acquire_lock', return_value=False)
 def test_split_by_mb_blocked_when_locked(mock_acquire, client):
-    resp = client.get('/manual-match/split-by-mb?stage_path=/p&mb_uuid=uuid-1')
+    resp = client.post('/manual-match/split-by-mb', data={'stage_path': '/p', 'mb_uuid': 'uuid-1'})
     assert resp.status_code == 409
 
 
 def test_split_by_mb_requires_mb_uuid(client):
-    resp = client.get('/manual-match/split-by-mb?stage_path=/p')
+    resp = client.post('/manual-match/split-by-mb', data={'stage_path': '/p'})
     assert resp.status_code == 400
 
 
@@ -75,7 +75,7 @@ def test_split_by_mb_returns_sse(mock_staging, mock_probe, mock_split, mock_rele
     audio_file.touch()
     mock_probe.return_value = MagicMock(source_file=audio_file, track_count=10)
     mock_staging.create_stage.return_value = MagicMock()
-    resp = client.get('/manual-match/split-by-mb?stage_path=/p&mb_uuid=uuid-1')
+    resp = client.post('/manual-match/split-by-mb', data={'stage_path': '/p', 'mb_uuid': 'uuid-1'})
     assert resp.status_code == 200
     assert resp.content_type == 'text/event-stream'
     body = resp.data.decode()
@@ -89,7 +89,7 @@ def test_split_by_mb_returns_sse(mock_staging, mock_probe, mock_split, mock_rele
 @patch('app.routes.manual_match._staging')
 def test_split_by_mb_releases_lock_on_failure(mock_staging, mock_probe, mock_release, mock_acquire, client):
     """Lock must be released even when probe_cue raises."""
-    resp = client.get('/manual-match/split-by-mb?stage_path=/p&mb_uuid=uuid-1')
+    resp = client.post('/manual-match/split-by-mb', data={'stage_path': '/p', 'mb_uuid': 'uuid-1'})
     assert resp.status_code == 200
     body = resp.data.decode()
     assert '[ERROR]' in body

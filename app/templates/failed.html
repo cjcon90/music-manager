@@ -47,6 +47,8 @@
       {%- elif entry.kind == 'ambiguous-cue' %}several CUE sheets — won't guess
       {%- elif entry.kind == 'cue-mismatch' %}CUE doesn't fit the audio
       {%- elif entry.kind == 'split-failed' %}CUE split failed
+      {%- elif entry.kind == 'nomatch' %}beets rejected the import
+      {%- elif entry.kind == 'rematch-orphaned' %}rematch failed — files not in the library
       {%- elif entry.kind == 'imported-unmatched' %}imported without a match — pick a release
       {%- else %}no match{% endif -%}
     </span>
