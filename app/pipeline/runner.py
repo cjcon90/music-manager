@@ -1,5 +1,6 @@
 import logging
 import os
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass
@@ -119,6 +120,7 @@ def run(
     )
 
     statuses: list[str] = []
+    started = datetime.now()
 
     if mb_id_override and looks_like_multi_disc_cue_rip(root):
         statuses.append(_process_multi_disc_cue_override(root, ctx))
@@ -160,6 +162,11 @@ def run(
     # entries so the album doesn't vanish from the library.
     if move and "imported" not in statuses:
         _restore_after_failed_rematch(root)
+
+    # Count the new albums: beet reports success for a skipped duplicate too.
+    if root.parent == Path(config.IMPORT_STAGE_DIR) and set(statuses) == {"imported"}:
+        if len(list_albums(f"added:{started:%Y-%m-%dT%H:%M:%S}..")) >= len(statuses):
+            shutil.rmtree(root)
 
 
 def _process_cue_rip(job: CueRipJob, ctx: ImportContext) -> str:

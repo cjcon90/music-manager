@@ -285,6 +285,25 @@ def test_regular_flac_tags_used_when_present(
 # Rematch pre-remove step: beet remove before re-import
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize(
+    "status, added, kept",
+    [("imported", 1, False), ("imported", 0, True), ("nomatch", 0, True)],
+)
+@patch("app.pipeline.runner.list_albums")
+@patch("app.pipeline.runner.run_beet_import")
+@patch("app.pipeline.runner.probe_flac")
+def test_hand_staged_folder_is_deleted_only_once_its_album_is_added(
+    mock_probe, mock_import, mock_list, status, added, kept, tmp_path
+):
+    """beet also reports success when it skips a duplicate, which adds nothing."""
+    mock_probe.return_value = MagicMock(artist="A", album="B", track_count=3, track_titles=[])
+    mock_import.return_value = ImportResult(status, "Match (98%)\n")
+    mock_list.return_value = [MagicMock()] * added
+    d = _make_regular(tmp_path / "import-stage", "staple-band")
+    run(str(d), mb_id_override="mb-123")
+    assert d.exists() == kept
+
+
 @patch("app.pipeline.runner.run_beet_command")
 @patch("app.pipeline.runner.find_best_release", return_value="mb-tommy-new")
 @patch("app.pipeline.runner.run_beet_import", return_value=ImportResult("imported", "Tagging:\n  The Who - Tommy\n"))
